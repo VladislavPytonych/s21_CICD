@@ -1,0 +1,63 @@
+stages:
+    - build
+    - style    
+    - test
+    - deploy
+
+build_step:
+  stage: build
+  tags:
+    - build
+  script:
+    - cd src/cat
+    - make s21_cat
+    - cd ../grep
+    - make s21_grep
+  artifacts:
+    paths:
+      - src/cat/s21_cat
+      - src/grep/s21_grep
+    expire_in: 30 days
+  after_script:
+    - bash src/tg_scrypt.sh CI
+
+
+style_step:
+  stage: style
+  tags:
+    - style
+  script:
+    - cp -r materials/linters/.clang-format src/cat/.clang-format
+    - cp -r materials/linters/.clang-format src/grep/.clang-format
+    - cd src/cat
+    - clang-format -i *.c || (echo "Code style failed in cat"; exit 1)
+    - cd ../grep
+    - clang-format -i *.c || (echo "Code style failed in grep"; exit 1)
+  after_script:
+    - bash src/tg_scrypt.sh CI
+
+test_step:
+  stage: test
+  needs: 
+    - style_step
+    - build_step
+  tags:
+    - test
+  script:
+    - cd src/cat
+    - make test || (echo "Test failed in cat; exiting"; exit 1)
+    - cd ../grep
+    - make test || (echo "Test failed in grep; exiting"; exit 1)
+  after_script:
+    - bash src/tg_scrypt.sh CI
+
+deploy_step:
+  stage: deploy
+  tags:
+    - deploy
+  when: manual
+  script:
+    - cd src
+    - bash deploy.sh
+  after_script:
+    - bash src/tg_scrypt.sh CD
